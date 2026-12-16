@@ -153,6 +153,12 @@
     .quick-quantities { display:flex; flex-wrap:wrap; gap:8px; width:100%; }
     .quick-quantities button { min-height:44px; border:1px solid var(--line); border-radius:12px; background:var(--soft); color:var(--accent-dark); font:inherit; padding:8px 14px; cursor:pointer; }
     .quick-quantities button:disabled { opacity:.5; cursor:not-allowed; }
+    .product-details { width:100%; grid-column:1 / -1; border-top:1px solid var(--line); padding-top:8px; }
+    .product-details summary { cursor:pointer; min-height:48px; padding:10px 0; color:var(--accent-dark); font-weight:700; }
+    .product-details dl { margin:4px 0 8px; }
+    .product-details dl > div { margin:0 0 12px; }
+    .product-details dt { font-weight:700; margin-bottom:4px; }
+    .product-details dd { margin:0; white-space:pre-line; overflow-wrap:anywhere; color:var(--muted); line-height:1.8; }
     .product-list {
       display: grid;
       gap: 14px;
@@ -1177,6 +1183,38 @@
     if ([20, 50].includes(amount)) changeQty(button.dataset.productId, amount);
   });
 
+  function getProductServingInfo(product) {
+    const name = String(product.name || '');
+    if (/水餃/.test(name)) return {
+      cooking: '可水煮或煎煮，請充分加熱至內餡熟透。',
+      note: /田園/.test(name) ? '田園口味依田間採收調整，內容以當批食材為準。' : ''
+    };
+    if (/香鬆/.test(name)) return { cooking: '可撒在白飯、豆腐或燙青菜上，也適合拌飯、拌麵。' };
+    if (/菜脯/.test(name)) return { cooking: '可切碎搭配煎蛋、炒飯或煮湯。' };
+    if (/芝麻葉.*香料粉/.test(name)) return { cooking: '可在起鍋前少量撒入湯品、煎肉或拌飯，再依喜好調整用量。' };
+    return null;
+  }
+
+  function renderProductDetails(product) {
+    const serving = getProductServingInfo(product);
+    const rows = [];
+    const add = (label, value) => {
+      if (typeof value === 'string' && value.trim()) rows.push([label, value.trim()]);
+    };
+    add('訂購單位', String(product.unit || ''));
+    add('完整成分', product.ingredients);
+    add('過敏原', product.allergens);
+    add('料理建議', product.cookingInstructions || (serving && serving.cooking));
+    add('保存方式', product.storageInstructions);
+    add('保存期限', product.shelfLife);
+    add('當批說明', product.batchNote || (serving && serving.note));
+    // Only show details when there is information beyond the unit already on the card.
+    if (!serving && rows.length <= 1) return '';
+    return '<details class="product-details"><summary>料理與商品資訊</summary><dl>' +
+      rows.map(([label, value]) => '<div><dt>' + escapeHtml(label) + '</dt><dd>' + escapeHtml(value) + '</dd></div>').join('') +
+      '</dl></details>';
+  }
+
   function renderProductGroup(list, title, note) {
     if (!list.length) return '';
 
@@ -1216,6 +1254,7 @@
                 </div>
                 <div class="item-total" id="total-${product.id}">0 元</div>
               </div>
+              ${renderProductDetails(product)}
               <div class="qty-wrap">
                 ${getShopCategory(product) === 'dumplings' && String(product.unit).trim() === '顆' ? `<div class="quick-quantities" aria-label="快速增加水餃數量">
                   <button type="button" data-quick-qty="20" data-product-id="${escapeHtml(product.id)}" ${soldOut ? 'disabled' : ''}>加20顆</button>
