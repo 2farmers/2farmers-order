@@ -80,7 +80,17 @@ function setup() {
  const detail=t.run("renderProductDetails({name:'野莧豬肉水餃',unit:'顆'})");
  assert.match(detail,/<details class="product-details">/);
  assert.match(detail,/充分加熱至內餡熟透/);
- assert.doesNotMatch(detail,/保存期限|保存方式|每包|完整成分/);
+ assert.doesNotMatch(detail,/保存期限|完整成分/);
+ assert.match(detail,/50顆一包/);
+ assert.match(detail,/零散訂購建議20顆一包/);
+ assert.match(detail,/內餡食材/);
+ assert.match(detail,/野莧菜（鳥莧）、台灣豬肉、鹽/);
+ assert.match(detail,/冷凍保存/);
+ assert.match(t.run("renderProductDetails({name:'咸豐豬肉水餃',unit:'顆'})"),/大花咸豐草、台灣豬肉、鹽/);
+ assert.match(t.run("renderProductDetails({name:'農夫田園水餃',unit:'顆'})"),/四季豆、羽衣甘藍、台灣豬肉、鹽/);
+ assert.match(t.run("renderProductDetails({name:'農婦香鬆',unit:'罐'})"),/建議冷藏保存/);
+ assert.match(t.run("renderProductDetails({name:'日曬菜脯',unit:'份'})"),/乾燥陰涼處/);
+ assert.doesNotMatch(t.run("renderProductDetails({name:'韓國芝麻葉香料粉',unit:'份'})"),/個月|保存期限/);
  assert.match(t.run("renderProductDetails({name:'農婦香鬆',unit:'罐(25克)'})"),/燙青菜/);
  assert.match(t.run("renderProductDetails({name:'農婦日曬菜脯',unit:'份'})"),/煎蛋/);
  assert.match(t.run("renderProductDetails({name:'韓國芝麻葉香料粉',unit:'份'})"),/少量/);
