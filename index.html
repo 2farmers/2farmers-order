@@ -147,6 +147,12 @@
       color: var(--muted);
     }
 
+    .product-filters { display:flex; flex-wrap:wrap; gap:8px; margin:14px 0; }
+    .product-filter { border:1px solid var(--line); border-radius:999px; padding:10px 14px; min-height:44px; background:white; color:var(--text); font:inherit; cursor:pointer; }
+    .product-filter[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:white; font-weight:700; }
+    .quick-quantities { display:flex; flex-wrap:wrap; gap:8px; width:100%; }
+    .quick-quantities button { min-height:44px; border:1px solid var(--line); border-radius:12px; background:var(--soft); color:var(--accent-dark); font:inherit; padding:8px 14px; cursor:pointer; }
+    .quick-quantities button:disabled { opacity:.5; cursor:not-allowed; }
     .product-list {
       display: grid;
       gap: 14px;
@@ -684,6 +690,8 @@
     <div class="section" id="products">
       <h2 class="section-title">商品列表</h2>
       <div class="section-subtitle">請直接按 + 或輸入數量，系統會自動幫你算金額。</div>
+      <div id="productFilters" class="product-filters" role="group" aria-label="商品分類"></div>
+      <p id="productFilterStatus" class="hint" role="status"></p>
       <div id="productList" class="product-list"></div>
     </div>
 
@@ -720,12 +728,12 @@
 
     <div class="section">
       <h2 class="section-title">希望收貨日</h2>
-      <p class="section-subtitle">不指定時通常隔日出貨；週五～週日不出貨，會順延至下一個週一。若有需要，也可以告訴我們希望哪一天收到。</p>
+      <p id="receiptScheduleHint" class="section-subtitle">出貨安排載入中；實際出貨將依採收、備貨與物流狀況確認。</p>
       <div class="shipping-options">
         <label class="option">
           <div class="option-label">
             <input type="radio" name="receiptDateMode" value="不指定" checked />
-            <span>不指定，由倆口田安排（通常隔日出貨）</span>
+            <span>不指定，由倆口田安排</span>
           </div>
         </label>
         <label class="option">
@@ -1114,15 +1122,60 @@
     return `${originalPrice} 元 / ${product.unit}`;
   }
 
-  function renderProducts() {
-    const normal = sortedProducts.filter(product => product.shippingType === 'normal');
-    const frozen = sortedProducts.filter(product => product.shippingType === 'frozen');
+  const shopCategories = [
+    ['all', '全部'], ['vegetables', '當季蔬菜'], ['dumplings', '農場水餃'],
+    ['handmade', '農婦手作'], ['selection', '倆口田選物']
+  ];
+  let activeShopCategory = 'all';
 
-    const normalHtml = renderProductGroup(normal, '常溫蔬菜', `常溫商品可與其他常溫商品一起結帳，宅配滿 ${websiteSettings.normalFreeShippingThreshold} 元免運。`);
-    const frozenHtml = renderProductGroup(frozen, '農場水餃（冷凍配送）', getLowTempShippingDescription());
-
-    productList.innerHTML = normalHtml + frozenHtml;
+  function getShopCategory(product) {
+    if (/水餃/.test(String(product.name || ''))) return 'dumplings';
+    if (/倆口田選物/.test(String(product.tag || ''))) return 'selection';
+    if (/農婦|香料粉|菜脯|香鬆|番茄糊|番茄乾|辣粉|酸菜|酸辣椒/.test(String(product.name || ''))) return 'handmade';
+    if (/橄欖油|血桐葉/.test(String(product.name || ''))) return 'selection';
+    return 'vegetables';
   }
+
+  function updateShippingScheduleText() {
+    const days = String(websiteSettings.shippingDays || '').trim();
+    document.getElementById('shippingDaysText').textContent = days ? '📦 出貨日：' + days : '📦 出貨時間由倆口田確認';
+    document.getElementById('receiptScheduleHint').textContent =
+      (days ? '出貨日：' + days + '。' : '') +
+      '不指定收貨日，將由我們依採收與備貨狀況安排；若有希望收貨日，請在下方填寫，實際出貨與到貨時間將再確認。';
+  }
+
+  function renderProducts() {
+    document.getElementById('productFilters').innerHTML = shopCategories.map(([key, label]) =>
+      '<button type="button" class="product-filter" data-shop-category="' + key +
+      '" aria-pressed="' + (activeShopCategory === key) + '">' + label + '</button>'
+    ).join('');
+    const visible = sortedProducts.filter(product => activeShopCategory === 'all' || getShopCategory(product) === activeShopCategory);
+    document.getElementById('productFilterStatus').textContent = visible.length
+      ? '共 ' + visible.length + ' 項商品；切換分類會保留已選數量。'
+      : '這個分類目前沒有上架商品，可以看看其他分類。';
+    productList.innerHTML = shopCategories.filter(([key]) => key !== 'all').map(([key, label]) => {
+      const list = visible.filter(product => getShopCategory(product) === key);
+      return renderProductGroup(list, label, key === 'dumplings'
+        ? getLowTempShippingDescription()
+        : '配送溫層請見各商品標示；相同溫層商品一起計算運費。');
+    }).join('');
+    updateTotals();
+  }
+
+  document.getElementById('productFilters').addEventListener('click', event => {
+    if (isSubmittingOrder) return;
+    const button = event.target.closest('button[data-shop-category]');
+    if (!button || !shopCategories.some(([key]) => key === button.dataset.shopCategory)) return;
+    activeShopCategory = button.dataset.shopCategory;
+    renderProducts();
+  });
+
+  productList.addEventListener('click', event => {
+    const button = event.target.closest('button[data-quick-qty]');
+    if (!button || isSubmittingOrder) return;
+    const amount = Number(button.dataset.quickQty);
+    if ([20, 50].includes(amount)) changeQty(button.dataset.productId, amount);
+  });
 
   function renderProductGroup(list, title, note) {
     if (!list.length) return '';
@@ -1164,6 +1217,10 @@
                 <div class="item-total" id="total-${product.id}">0 元</div>
               </div>
               <div class="qty-wrap">
+                ${getShopCategory(product) === 'dumplings' && String(product.unit).trim() === '顆' ? `<div class="quick-quantities" aria-label="快速增加水餃數量">
+                  <button type="button" data-quick-qty="20" data-product-id="${escapeHtml(product.id)}" ${soldOut ? 'disabled' : ''}>加20顆</button>
+                  <button type="button" data-quick-qty="50" data-product-id="${escapeHtml(product.id)}" ${soldOut ? 'disabled' : ''}>加50顆</button>
+                </div>` : ''}
                 <div class="qty-control">
                   <button class="qty-btn" type="button" onclick="changeQty('${product.id}', -1)" ${soldOut ? 'disabled' : ''}>−</button>
                   <input
@@ -1171,7 +1228,7 @@
                     type="number"
                     min="0"
                     ${hasStockLimit ? `max="${maxQty}"` : ''}
-                    value="0"
+                    value="${state.quantities[product.id] || 0}"
                     id="qty-${product.id}"
                     oninput="setQty('${product.id}', this.value)"
                     ${soldOut ? 'disabled' : ''}
@@ -1870,7 +1927,7 @@
       if (data.settings && typeof data.settings === 'object') {
         websiteSettings = { ...websiteSettings, ...data.settings };
       }
-      document.getElementById('shippingDaysText').textContent = `📦 本週出貨日：${websiteSettings.shippingDays}`;
+      updateShippingScheduleText();
       document.getElementById('shippingRateText').textContent = `常溫 ${websiteSettings.normalShippingFee} 元／低溫 ${websiteSettings.lowTempShippingFee} 元（滿額優惠見下方）`;
 
       products = data.products.map(product => ({
