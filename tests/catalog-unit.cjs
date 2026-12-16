@@ -76,6 +76,23 @@ function setup() {
  assert.equal(t.run('state.quantities.veg'),2);
  assert.match(t.run('savedOrders[0].text'),/920元/);
  assert.match(t.get('productList').innerHTML,/value="2"/);
+
+ const detail=t.run("renderProductDetails({name:'野莧豬肉水餃',unit:'顆'})");
+ assert.match(detail,/<details class="product-details">/);
+ assert.match(detail,/充分加熱至內餡熟透/);
+ assert.doesNotMatch(detail,/保存期限|保存方式|每包|完整成分/);
+ assert.match(t.run("renderProductDetails({name:'農婦香鬆',unit:'罐(25克)'})"),/燙青菜/);
+ assert.match(t.run("renderProductDetails({name:'農婦日曬菜脯',unit:'份'})"),/煎蛋/);
+ assert.match(t.run("renderProductDetails({name:'韓國芝麻葉香料粉',unit:'份'})"),/少量/);
+ assert.match(t.run("renderProductDetails({name:'田園水餃',unit:'顆'})"),/當批食材/);
+ assert.equal(t.run("renderProductDetails({name:'四季豆',unit:'份'})"),'');
+ const escaped=t.run('renderProductDetails({name:"水餃",unit:"顆",ingredients:"<script>bad</script>",allergens:"芝麻",storageInstructions:"測試保存",shelfLife:"測試期限"})');
+ assert.match(escaped,/&lt;script&gt;/);
+ assert.doesNotMatch(escaped,/<script>/);
+ assert.match(escaped,/過敏原/);
+ assert.match(escaped,/測試期限/);
+ console.log('PASS expandable details, serving suggestions, seasonal batch note, omission of unconfirmed storage/ingredients, escaped product metadata.');
+
  console.log('PASS schedule setting, category filtering, chilled visibility, retained selections, quick quantity stock cap, submission lock, split checkout payload and payment receipt. All network mocked.');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
