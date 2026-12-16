@@ -647,6 +647,7 @@ function rowToProduct_(headers, row) {
     unit: String(obj.unit || '').trim() || '份',
     tag: String(obj.tag || '').trim(),
     desc: String(obj.desc || '').trim(),
+    cookingInstructions: String(obj['建議料理方式'] || obj.cookingInstructions || '').trim(),
     imageUrl: normalizeProductImageUrl_(obj.imageUrl || obj.imageURL || obj.image || ''),
     shippingType: normalizeShippingType_(obj.shippingType || obj.category || obj.tag),
     accountCategory: String(obj.accountCategory || '').trim() || '其他收入',
