@@ -1025,6 +1025,35 @@ function memberRecord(parent,record,title){
   const detail=memberDetails(article,'閱讀完整紀錄與照片');add(detail,'p','member-full',record.text||'');
   String(record.photo||'').split(/\r?\n/).forEach(url=>photo(detail,url.trim()));return article;
 }
+
+function renderPurchaseHistory(history,target){
+  add(target,'h2','','我的購買紀錄');
+  add(target,'p','muted','顯示下單時已驗證共耕會員身分的訂單。未填會員資料的舊訂單，請提供訂單編號給倆口田協助核對。');
+  if(!history||history.available!==true){
+    add(target,'p','','購買紀錄目前無法讀取，請稍後重新登入再試。這不代表沒有訂單。');return;
+  }
+  const orders=Array.isArray(history.orders)?history.orders:[];
+  if(!orders.length){add(target,'p','','目前沒有已連結到此會員的購買紀錄。');return;}
+  const money=v=>v==null?'尚未填寫':'NT$ '+Number(v).toLocaleString('zh-TW');
+  let shown=0;const list=add(target,'div','');
+  const more=add(target,'button','','顯示更多訂單');more.type='button';
+  function show(){
+    orders.slice(shown,shown+10).forEach(o=>{
+      const card=add(list,'article','card');
+      add(card,'h3','','訂單 '+o.id);
+      if(o.date)add(card,'p','muted','訂購時間 '+o.date);
+      add(card,'p','','訂單狀態 '+(o.status||'待確認')+' · 付款 '+(o.paymentStatus||'待確認'));
+      const items=add(card,'p','',o.items||'品項資料待補');items.style.whiteSpace='pre-wrap';
+      add(card,'p','','商品 '+money(o.subtotal)+' · 運費 '+money(o.shipping));
+      add(card,'p','','訂單總額 '+money(o.total));
+      if(o.shippingMethod)add(card,'p','muted','配送方式 '+o.shippingMethod);
+      add(card,'p','muted','預計出貨日 '+(o.shipDate||'尚未安排'));
+    });
+    shown=Math.min(shown+10,orders.length);more.hidden=shown>=orders.length;
+  }
+  more.addEventListener('click',show);show();
+}
+
 function display(data){
   // Server-side informationAccess remains authoritative, including expired supporters.
   data={...data,csa:data.csa||[],trees:data.trees||[]};
@@ -1032,14 +1061,14 @@ function display(data){
   $('#result').classList.remove('hidden');$('#login').classList.add('hidden');
   const nav=add(area,'nav','member-nav');nav.setAttribute('aria-label','我的共耕內容');
   const hasBoxes=data.csa.length>0;
-  const specs=[['home','最近的農場'],['trees',data.trees.length?'我的果樹':'果園紀錄'],['boxes',hasBoxes?'我的蔬果箱':'蔬果近況'],['ecology','田間生態']];
+  const specs=[['home','最近的農場'],['trees',data.trees.length?'我的果樹':'果園紀錄'],['boxes',hasBoxes?'我的蔬果箱':'蔬果近況'],['orders','我的購買紀錄'],['ecology','田間生態']];
   if(!data.informationAccess?.expired)specs.push(['join','一起參與']);
   const targets={},buttons={};
   specs.forEach(([key,title])=>{const button=add(nav,'button','',title);button.type='button';button.setAttribute('aria-pressed','false');button.setAttribute('aria-controls','member-panel-'+key);buttons[key]=button;const panel=add(area,'section','member-panel');panel.id='member-panel-'+key;panel.setAttribute('aria-label',title);panel.hidden=true;targets[key]=panel;button.addEventListener('click',()=>select(key,true));});
   targets.scheme=memberDetails(targets.home,'我的共耕方案、效期與支持紀錄','member-fold member-scheme');
   if(!targets.join)targets.join=el('div');
   const farm=memberDetails(targets.boxes,'田裡正在種什麼？與田間近況','member-fold member-farm');targets.farm=farm;
-  renderMemberRecords(data,targets);targets.boxes.append(farm);if(!Array.isArray(data.ecology))add(targets.ecology,'p','muted','目前尚無可查看的生態紀錄。');data.trees.forEach(t=>{const card=add(targets.scheme,'section','card');add(card,'h3','','果樹共耕 · '+(t.name||t.treeId||'樹號待確認'));if(t.start)add(card,'p','muted','共耕開始：'+t.start);if(t.status)add(card,'p','',t.status);});
+  renderPurchaseHistory(data.purchaseHistory,targets.orders);renderMemberRecords(data,targets);targets.boxes.append(farm);if(!Array.isArray(data.ecology))add(targets.ecology,'p','muted','目前尚無可查看的生態紀錄。');data.trees.forEach(t=>{const card=add(targets.scheme,'section','card');add(card,'h3','','果樹共耕 · '+(t.name||t.treeId||'樹號待確認'));if(t.start)add(card,'p','muted','共耕開始：'+t.start);if(t.status)add(card,'p','',t.status);});
   // Membership metrics stay visible; lengthy box histories are inside each record.
   function select(key,scroll=false){
     specs.forEach(([name])=>{targets[name].hidden=name!==key;buttons[name].setAttribute('aria-pressed',String(name===key));});
